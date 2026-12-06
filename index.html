@@ -182,6 +182,44 @@
   </div>
 </section>
 
+<!-- ============ STRECKE ============ -->
+<section class="page" id="p-trip">
+  <h1>Strecke</h1>
+  <p class="sub">Wie viel Strom brauche ich für eine Fahrt, und was kostet sie?</p>
+
+  <div class="card">
+    <label for="tripKm" style="margin-top:0">Strecke (km)</label>
+    <input id="tripKm" type="number" inputmode="decimal" step="1" min="0" placeholder="z. B. 250">
+    <div class="chips" id="tripKmChips">
+      <button data-km="50">50 km</button><button data-km="100">100 km</button><button data-km="250">250 km</button><button data-km="500">500 km</button>
+    </div>
+    <label>Wo lädst du dafür?</label>
+    <div class="seg" id="tripLoc">
+      <button data-v="schuko" class="on">Schuko</button>
+      <button data-v="eltern">Eltern</button>
+      <button data-v="ac">Öff. AC</button>
+      <button data-v="dc">Öff. DC</button>
+    </div>
+    <label for="tripPrice">Preis pro kWh (€)</label>
+    <input id="tripPrice" type="number" inputmode="decimal" step="0.01" min="0">
+    <label for="tripCons">Verbrauch (kWh/100 km)</label>
+    <input id="tripCons" type="number" inputmode="decimal" step="0.1" min="5">
+    <p class="hint">Vorgabe aus den Einstellungen. Für Autobahn oder Winter einfach höher setzen (z. B. 21).</p>
+  </div>
+
+  <div class="card">
+    <div class="muted">Kosten für diese Strecke</div>
+    <div class="hero"><span class="num" id="tripCost">–</span><span class="unit">€</span></div>
+    <div class="kpis" style="margin-top:12px">
+      <div class="kpi"><div class="v" id="tripKwhBuy">–</div><div class="l">kWh zu bezahlen (mit Ladeverlust)</div></div>
+      <div class="kpi"><div class="v" id="tripKwhBatt">–</div><div class="l">kWh aus dem Akku</div></div>
+      <div class="kpi"><div class="v" id="tripSoc">–</div><div class="l">vom Akku</div></div>
+      <div class="kpi"><div class="v" id="tripPer100">–</div><div class="l">pro 100 km</div></div>
+    </div>
+    <p class="hint" id="tripCompare"></p>
+  </div>
+</section>
+
 <!-- ============ TAGEBUCH ============ -->
 <section class="page" id="p-log">
   <h1>Ladetagebuch</h1>
@@ -307,6 +345,9 @@
   <button data-p="p-rechner" class="on">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h2M16 15v3"/></svg>
     Rechner</button>
+  <button data-p="p-trip">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/></svg>
+    Strecke</button>
   <button data-p="p-log">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 6 13h5l-1 8 7-10h-5l1-8z"/></svg>
     Tagebuch</button>
@@ -443,6 +484,46 @@
     const kwhBatt = S().battery * 0.7;
     const extraCharge = kwhBatt * (effPrice(t, p) - effPrice(ref, homePriceFor(ref)));
     $("kmFull").textContent = signed(extraCharge);
+  }
+
+  // ---------- Strecke ----------
+  // Eigene Eingaben dieses Tabs; Preis/Verbrauch starten mit den Werten aus den Einstellungen.
+  const trip = { km: 250, loc: "schuko", price: {}, cons: null };
+  const tripPrice = loc => trip.price[loc] ?? (LOC[loc].pub ? (loc === "dc" ? 0.69 : S().calcPrice) : homePriceFor(loc));
+  const tripCons = () => trip.cons ?? S().consumption;
+  $("tripKm").value = trip.km;
+  seg("tripLoc", trip.loc, v => { trip.loc = v; $("tripPrice").value = tripPrice(v); renderTrip(); });
+  $("tripKmChips").addEventListener("click", ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    trip.km = parseFloat(b.dataset.km); $("tripKm").value = trip.km; renderTrip();
+  });
+  $("tripKm").addEventListener("input", () => { trip.km = parse($("tripKm")); renderTrip(); });
+  $("tripPrice").addEventListener("input", () => { const v = parse($("tripPrice")); trip.price[trip.loc] = isFinite(v) ? v : undefined; renderTrip(); });
+  $("tripCons").addEventListener("input", () => { const v = parse($("tripCons")); trip.cons = v > 0 ? v : null; renderTrip(); });
+
+  function renderTrip() {
+    if (document.activeElement !== $("tripPrice")) $("tripPrice").value = tripPrice(trip.loc);
+    if (document.activeElement !== $("tripCons")) $("tripCons").value = tripCons();
+    const km = trip.km, price = parse($("tripPrice")), cons = tripCons();
+    const ids = ["tripCost", "tripKwhBuy", "tripKwhBatt", "tripSoc", "tripPer100"];
+    if (!(km > 0) || !(price >= 0)) { ids.forEach(id => $(id).textContent = "–"); $("tripCompare").textContent = ""; return; }
+    const kwhBatt = km * cons / 100;
+    const kwhBuy = kwhBatt * (1 + S().loss[trip.loc] / 100);
+    const cost = kwhBuy * price;
+    $("tripCost").textContent = num(cost, 2);
+    $("tripKwhBuy").textContent = num(kwhBuy) + " kWh";
+    $("tripKwhBatt").textContent = num(kwhBatt) + " kWh";
+    const soc = kwhBatt / S().battery * 100;
+    $("tripSoc").textContent = soc <= 100 ? Math.round(soc) + " %" : num(soc / 100) + " Ladungen";
+    $("tripPer100").textContent = eur(cost / km * 100);
+    // Vergleich mit dem Laden zu Hause bzw. öffentlich
+    const ref = S().calcRef;
+    const homeCost = kwhBatt * effPrice(ref, homePriceFor(ref));
+    const diff = cost - homeCost;
+    const refTxt = ref === "eltern" ? "bei den Eltern" : "zu Hause (Schuko)";
+    $("tripCompare").textContent = trip.loc === ref
+      ? `Ladeverlust ${S().loss[trip.loc]} % ist eingerechnet.`
+      : `${refTxt} geladen: ${eur(homeCost)} · Unterschied ${signed(diff)}. Ladeverlust ${S().loss[trip.loc]} % ist eingerechnet.`;
   }
 
   // ---------- Tagebuch: Eingabe ----------
@@ -617,7 +698,7 @@
     $("toast").textContent = msg; $("toast").classList.add("on");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), 1800);
   }
-  function renderAll() { renderChips(); renderCalc(); renderEntryForm(); renderLog(); }
+  function renderAll() { renderChips(); renderCalc(); renderTrip(); renderEntryForm(); renderLog(); }
   renderAll();
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
