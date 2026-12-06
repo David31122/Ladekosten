@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ladekosten</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ladekosten">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --line: #e3e5e9;
+    --text: #191919;
+    --text-2: #666666;
+    --home: #257de0;      /* Laden zu Hause / Eltern */
+    --public: #f47230;    /* Öffentlich laden */
+    --track: #eceef1;
+    --accent: #257de0;
+    --bad: #c8322f;
+    --good: #00802b;
+    --input: #f4f5f7;
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0f1115;
+      --card: #191919;
+      --line: #2a2d33;
+      --text: #efefef;
+      --text-2: #9c9c9c;
+      --home: #338ced;
+      --public: #e76624;
+      --track: #24272d;
+      --accent: #338ced;
+      --bad: #eb6263;
+      --good: #0aac23;
+      --input: #24272d;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  body { padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px); max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 4px 0 2px; letter-spacing: -0.02em; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .sub { color: var(--text-2); font-size: 14px; margin: 0 0 16px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; border: 1px solid var(--line); }
+  .hero { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .hero .num { font-size: 44px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .hero .unit { color: var(--text-2); font-size: 15px; }
+  .muted { color: var(--text-2); font-size: 14px; }
+  .small { font-size: 13px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; min-width: 0; }
+  label { display: block; font-size: 13px; color: var(--text-2); margin: 10px 0 4px; }
+  input, select { width: 100%; font: inherit; font-size: 17px; color: var(--text); background: var(--input);
+    border: 1px solid transparent; border-radius: 10px; padding: 10px 12px; appearance: none; -webkit-appearance: none; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  select { background-image: linear-gradient(45deg, transparent 50%, var(--text-2) 50%), linear-gradient(135deg, var(--text-2) 50%, transparent 50%);
+    background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 30px; }
+  .seg { display: flex; background: var(--input); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; padding: 8px 4px; border-radius: 8px; }
+  .seg button.on { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chips button { border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 999px; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 13px; font: inherit; font-size: 17px; font-weight: 600; background: var(--accent); color: #fff; margin-top: 14px; }
+  .btn.ghost { background: var(--input); color: var(--text); font-weight: 500; }
+  .btn.danger { background: transparent; color: var(--bad); border: 1px solid var(--line); font-weight: 500; }
+
+  /* Balkenvergleich */
+  .bars { display: grid; gap: 10px; margin-top: 4px; }
+  .bar-row { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 10px; }
+  .bar-label { font-size: 14px; line-height: 1.2; }
+  .bar-label small { display: block; color: var(--text-2); font-size: 12px; }
+  .bar-track { position: relative; height: 26px; }
+  .bar { position: absolute; left: 0; top: 4px; height: 18px; border-radius: 0 4px 4px 0; min-width: 2px; transition: width .25s ease; }
+  .bar.home { background: var(--home); }
+  .bar.public { background: var(--public); }
+  .bar-val { position: absolute; top: 3px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 6px; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-2); margin-top: 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi { background: var(--input); border-radius: 12px; padding: 10px 12px; }
+  .kpi .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .kpi .l { font-size: 12px; color: var(--text-2); }
+  .plus { color: var(--bad); }
+
+  /* Monatsdiagramm */
+  .mchart { display: flex; align-items: flex-end; gap: 6px; height: 140px; padding-top: 22px; border-bottom: 1px solid var(--line); position: relative; }
+  .mcol { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; position: relative; }
+  .mcol .mb { width: 100%; max-width: 34px; background: var(--public); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .mcol.sel .mb { outline: 2px solid var(--text); outline-offset: 1px; }
+  .mlabels { display: flex; gap: 6px; margin-top: 4px; }
+  .mlabels span { flex: 1; text-align: center; font-size: 11px; color: var(--text-2); }
+  .mtip { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .log { list-style: none; margin: 0; padding: 0; }
+  .log li { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .log li:last-child { border-bottom: 0; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; }
+  .log .t { font-size: 15px; }
+  .log .d { font-size: 13px; color: var(--text-2); }
+  .log .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .log .del { border: 0; background: transparent; color: var(--text-2); font-size: 13px; padding: 2px 0 0; }
+  .empty { color: var(--text-2); font-size: 14px; text-align: center; padding: 14px 0; }
+
+  details summary { cursor: pointer; font-weight: 600; font-size: 17px; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "›"; float: right; color: var(--text-2); transition: transform .2s; }
+  details[open] summary::after { transform: rotate(90deg); }
+  .hint { font-size: 12px; color: var(--text-2); margin-top: 4px; }
+
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--card) 88%, transparent);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line);
+    display: flex; justify-content: center; padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px); z-index: 10; }
+  nav.tabs .in { display: flex; width: 100%; max-width: 640px; }
+  nav.tabs button { flex: 1; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 11px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav.tabs button svg { width: 24px; height: 24px; }
+  nav.tabs button.on { color: var(--accent); }
+  .page { display: none; }
+  .page.on { display: block; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 80px); transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- ============ RECHNER ============ -->
+<section class="page on" id="p-rechner">
+  <h1>Ladekosten</h1>
+  <p class="sub">Xpeng L03 Long Range · Mehrkosten öffentlich vs. zu Hause</p>
+
+  <div class="card">
+    <div class="muted">Mehrkosten pro 100 km, öffentlich statt <span id="refName">zu Hause</span></div>
+    <div class="hero"><span class="num" id="heroVal">–</span><span class="unit">€ / 100 km</span></div>
+    <div class="muted" id="heroSub"></div>
+  </div>
+
+  <div class="card">
+    <h2>Öffentliche Ladung</h2>
+    <div class="seg" id="calcType">
+      <button data-v="ac" class="on">AC (Typ 2)</button>
+      <button data-v="dc">DC (Schnell)</button>
+    </div>
+    <label for="calcPrice">Preis an der Ladesäule (€/kWh)</label>
+    <input id="calcPrice" type="number" inputmode="decimal" step="0.01" min="0">
+    <div class="chips" id="priceChips"></div>
+    <label for="calcRef">Vergleich mit</label>
+    <select id="calcRef">
+      <option value="schuko">Zu Hause (Schuko)</option>
+      <option value="eltern">Eltern (11-kW-Wallbox)</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <h2>Kosten pro 100 km</h2>
+    <div class="bars" id="compareBars"></div>
+    <div class="legend"><span><i style="background:var(--home)"></i>Privat</span><span><i style="background:var(--public)"></i>Öffentlich</span></div>
+    <p class="hint">Inklusive Ladeverlusten. Grundlage: <span id="consNote"></span></p>
+  </div>
+
+  <div class="card">
+    <h2>Hochgerechnet</h2>
+    <label for="calcKm">Strecke (km), die du öffentlich lädst</label>
+    <input id="calcKm" type="number" inputmode="numeric" step="100" min="0">
+    <div class="kpis" style="margin-top:12px">
+      <div class="kpi"><div class="v plus" id="kmExtra">–</div><div class="l">Mehrkosten auf dieser Strecke</div></div>
+      <div class="kpi"><div class="v plus" id="kmFull">–</div><div class="l">Akku 10 → 80 %: Mehrkosten pro Ladung</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TAGEBUCH ============ -->
+<section class="page" id="p-log">
+  <h1>Ladetagebuch</h1>
+  <p class="sub">Jeden Ladevorgang eintragen, Mehrkosten werden automatisch berechnet.</p>
+
+  <div class="card">
+    <h2>Neue Ladung</h2>
+    <div class="seg" id="entryLoc">
+      <button data-v="schuko" class="on">Schuko</button>
+      <button data-v="eltern">Eltern</button>
+      <button data-v="ac">Öff. AC</button>
+      <button data-v="dc">Öff. DC</button>
+    </div>
+    <div class="row">
+      <div>
+        <label for="entryDate">Datum</label>
+        <input id="entryDate" type="date">
+      </div>
+      <div>
+        <label for="entryKwh" id="entryKwhLabel">Geladen (kWh)</label>
+        <input id="entryKwh" type="number" inputmode="decimal" step="0.1" min="0" placeholder="z. B. 35">
+      </div>
+    </div>
+    <div id="entryPublic" hidden>
+      <div class="row">
+        <div>
+          <label for="entryPriceMode">Preisangabe</label>
+          <select id="entryPriceMode">
+            <option value="kwh">€ pro kWh</option>
+            <option value="total">Gesamtbetrag €</option>
+          </select>
+        </div>
+        <div>
+          <label for="entryPrice" id="entryPriceLabel">€ pro kWh</label>
+          <input id="entryPrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="z. B. 0,59">
+        </div>
+      </div>
+      <label for="entryNote">Ort / Anbieter (optional)</label>
+      <input id="entryNote" type="text" placeholder="z. B. EnBW Raststätte">
+    </div>
+    <p class="hint" id="entryHint"></p>
+    <button class="btn" id="entrySave">Ladung speichern</button>
+  </div>
+
+  <div class="card">
+    <h2>Auswertung</h2>
+    <div class="seg" id="statRange" style="margin-bottom:12px">
+      <button data-v="month" class="on">Dieser Monat</button>
+      <button data-v="year">Dieses Jahr</button>
+      <button data-v="all">Gesamt</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="v plus" id="sExtra">–</div><div class="l">Mehrkosten durch öffentliches Laden</div></div>
+      <div class="kpi"><div class="v plus" id="sExtra100">–</div><div class="l">Mehrkosten pro 100 km öffentlich (Ø)</div></div>
+      <div class="kpi"><div class="v" id="sShare">–</div><div class="l">Anteil öffentlich (kWh)</div></div>
+      <div class="kpi"><div class="v" id="sAvg">–</div><div class="l">Ø Kosten pro 100 km (alle Ladungen)</div></div>
+      <div class="kpi"><div class="v" id="sTotal">–</div><div class="l">Stromkosten gesamt</div></div>
+      <div class="kpi"><div class="v" id="sPubPrice">–</div><div class="l">Ø Preis öffentlich</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Mehrkosten pro Monat</h2>
+    <div class="mchart" id="mchart"><div class="mtip" id="mtip"></div></div>
+    <div class="mlabels" id="mlabels"></div>
+    <p class="hint">Letzte 6 Monate. Tippe auf einen Balken für Details.</p>
+  </div>
+
+  <div class="card">
+    <h2>Ladungen</h2>
+    <ul class="log" id="logList"></ul>
+  </div>
+</section>
+
+<!-- ============ EINSTELLUNGEN ============ -->
+<section class="page" id="p-set">
+  <h1>Einstellungen</h1>
+  <p class="sub">Wird nur auf diesem Gerät gespeichert.</p>
+
+  <div class="card">
+    <h2>Strompreis privat</h2>
+    <label for="sHomePrice">Zu Hause (€/kWh)</label>
+    <input id="sHomePrice" type="number" inputmode="decimal" step="0.01" min="0">
+    <label for="sParentPrice">Bei den Eltern (€/kWh)</label>
+    <input id="sParentPrice" type="number" inputmode="decimal" step="0.01" min="0">
+    <p class="hint">Steht auf deiner Stromrechnung (Arbeitspreis brutto).</p>
+  </div>
+
+  <div class="card">
+    <h2>Fahrzeug</h2>
+    <label for="sCons">Verbrauch (kWh/100 km, laut Bordcomputer)</label>
+    <input id="sCons" type="number" inputmode="decimal" step="0.1" min="5">
+    <p class="hint">WLTP: 16,0 kWh/100 km. Im Alltag eher 17–18, im Winter über 20.</p>
+    <label for="sBatt">Nutzbare Akkukapazität (kWh)</label>
+    <input id="sBatt" type="number" inputmode="decimal" step="0.1" min="10">
+    <p class="hint">Long Range: 71,2 kWh brutto, etwa 68 kWh nutzbar (LFP).</p>
+  </div>
+
+  <details class="card">
+    <summary>Ladeverluste</summary>
+    <p class="hint">So viel Strom mehr bezahlst du, als im Akku ankommt. Bei Schuko ist der Verlust am höchsten (kleine Ladeleistung, Bordelektronik läuft lange).</p>
+    <div class="row">
+      <div><label for="lSchuko">Schuko (%)</label><input id="lSchuko" type="number" inputmode="decimal" step="1" min="0"></div>
+      <div><label for="lEltern">11 kW (%)</label><input id="lEltern" type="number" inputmode="decimal" step="1" min="0"></div>
+    </div>
+    <div class="row">
+      <div><label for="lAc">Öff. AC (%)</label><input id="lAc" type="number" inputmode="decimal" step="1" min="0"></div>
+      <div><label for="lDc">Öff. DC (%)</label><input id="lDc" type="number" inputmode="decimal" step="1" min="0"></div>
+    </div>
+  </details>
+
+  <div class="card">
+    <h2>Daten sichern</h2>
+    <p class="hint">Die Daten liegen nur auf diesem iPhone. Exportiere ab und zu eine Sicherung (z. B. in die Dateien-App).</p>
+    <button class="btn ghost" id="btnExport">Sicherung exportieren</button>
+    <button class="btn ghost" id="btnImport">Sicherung importieren</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+    <button class="btn danger" id="btnReset">Alle Ladungen löschen</button>
+  </div>
+</section>
+
+<nav class="tabs"><div class="in">
+  <button data-p="p-rechner" class="on">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h2M16 15v3"/></svg>
+    Rechner</button>
+  <button data-p="p-log">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 6 13h5l-1 8 7-10h-5l1-8z"/></svg>
+    Tagebuch</button>
+  <button data-p="p-set">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    Einstellungen</button>
+</div></nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+  const KEY = "ladekosten.v1";
+  const DEFAULTS = {
+    settings: {
+      homePrice: 0.35, parentPrice: 0.35,
+      consumption: 17.5, battery: 68,
+      loss: { schuko: 15, eltern: 10, ac: 10, dc: 5 },
+      calcType: "ac", calcPrice: 0.59, calcRef: "schuko", calcKm: 1000
+    },
+    entries: []
+  };
+  const LOC = {
+    schuko: { name: "Zu Hause (Schuko)", short: "Schuko", pub: false },
+    eltern: { name: "Eltern (11 kW)",    short: "Eltern", pub: false },
+    ac:     { name: "Öffentlich AC",     short: "Öff. AC", pub: true },
+    dc:     { name: "Öffentlich DC",     short: "Öff. DC", pub: true }
+  };
+
+  // ---------- Speicher ----------
+  function load() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY));
+      if (!raw) return structuredClone(DEFAULTS);
+      return {
+        settings: { ...DEFAULTS.settings, ...raw.settings, loss: { ...DEFAULTS.settings.loss, ...(raw.settings || {}).loss } },
+        entries: Array.isArray(raw.entries) ? raw.entries : []
+      };
+    } catch { return structuredClone(DEFAULTS); }
+  }
+  let state = load();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast("Speichern nicht möglich (privater Modus?)"); } };
+  const S = () => state.settings;
+
+  // ---------- Formatierung ----------
+  const eur = (v, d = 2) => isFinite(v) ? v.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d }) + " €" : "–";
+  const num = (v, d = 1) => isFinite(v) ? v.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–";
+  const signed = v => (v > 0.005 ? "+" : "") + eur(v);
+  const parse = el => { const v = parseFloat(String(el.value).replace(",", ".")); return isFinite(v) ? v : NaN; };
+  const $ = id => document.getElementById(id);
+
+  // ---------- Rechenkern ----------
+  // Preis pro kWh, die tatsächlich im Akku ankommt (bezahlte kWh × (1 + Verlust)).
+  function homePriceFor(loc) { return loc === "eltern" ? S().parentPrice : S().homePrice; }
+  function effPrice(loc, pricePerKwh) { return pricePerKwh * (1 + S().loss[loc] / 100); }
+  function per100(loc, pricePerKwh) { return S().consumption * effPrice(loc, pricePerKwh); }
+
+  // Eintrag auswerten: kWh = bezahlte kWh (Zähler/Ladesäule)
+  function evalEntry(e, ref) {
+    const kwhBatt = e.kwh / (1 + S().loss[e.loc] / 100);
+    const cost = e.cost;
+    const km = kwhBatt / S().consumption * 100;
+    let extra = 0;
+    if (LOC[e.loc].pub) {
+      const refCost = kwhBatt * effPrice(ref, homePriceFor(ref));
+      extra = cost - refCost;
+    }
+    return { kwhBatt, cost, km, extra };
+  }
+
+  // ---------- Tabs ----------
+  document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === b.dataset.p));
+    window.scrollTo(0, 0);
+    renderAll();
+  }));
+
+  function seg(id, value, onChange) {
+    const root = $(id);
+    const set = v => root.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+    set(value);
+    root.addEventListener("click", ev => {
+      const b = ev.target.closest("button"); if (!b) return;
+      set(b.dataset.v); onChange(b.dataset.v);
+    });
+    return set;
+  }
+
+  // ---------- Rechner ----------
+  const CHIPS = { ac: [0.39, 0.49, 0.59, 0.69], dc: [0.49, 0.59, 0.69, 0.79, 0.89] };
+  function renderChips() {
+    $("priceChips").innerHTML = CHIPS[S().calcType].map(p => `<button data-p="${p}">${num(p, 2)} €</button>`).join("");
+  }
+  $("priceChips").addEventListener("click", ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    S().calcPrice = parseFloat(b.dataset.p); $("calcPrice").value = S().calcPrice; save(); renderCalc();
+  });
+  seg("calcType", S().calcType, v => { S().calcType = v; save(); renderChips(); renderCalc(); });
+  $("calcPrice").value = S().calcPrice;
+  $("calcRef").value = S().calcRef;
+  $("calcKm").value = S().calcKm;
+  $("calcPrice").addEventListener("input", () => { const v = parse($("calcPrice")); if (isFinite(v)) { S().calcPrice = v; save(); } renderCalc(); });
+  $("calcRef").addEventListener("change", () => { S().calcRef = $("calcRef").value; save(); renderCalc(); });
+  $("calcKm").addEventListener("input", () => { const v = parse($("calcKm")); if (isFinite(v)) { S().calcKm = v; save(); } renderCalc(); });
+
+  function renderCalc() {
+    const t = S().calcType, p = S().calcPrice, ref = S().calcRef;
+    const pub = per100(t, p);
+    const home = per100(ref, homePriceFor(ref));
+    const extra = pub - home;
+    $("refName").textContent = ref === "eltern" ? "bei den Eltern" : "zu Hause";
+    $("heroVal").textContent = (extra > 0 ? "+" : "") + num(extra, 2);
+    $("heroVal").style.color = extra > 0 ? "var(--bad)" : "var(--good)";
+    $("heroSub").textContent = `${eur(pub)} öffentlich (${LOC[t].short}) statt ${eur(home)} ${ref === "eltern" ? "bei den Eltern" : "zu Hause"} · ${extra > 0 ? "+" + Math.round(extra / home * 100) + " %" : ""}`;
+
+    const rows = [
+      { loc: "schuko", lbl: "Zu Hause", sub: "Schuko · " + num(S().homePrice, 2) + " €", v: per100("schuko", S().homePrice), cls: "home" },
+      { loc: "eltern", lbl: "Eltern", sub: "11 kW · " + num(S().parentPrice, 2) + " €", v: per100("eltern", S().parentPrice), cls: "home" },
+      { loc: t, lbl: "Öffentlich", sub: LOC[t].short.replace("Öff. ", "") + " · " + num(p, 2) + " €", v: pub, cls: "public" }
+    ];
+    const max = Math.max(...rows.map(r => r.v)) || 1;
+    $("compareBars").innerHTML = rows.map(r => {
+      const w = Math.max(r.v / max * 72, 1);
+      return `<div class="bar-row"><div class="bar-label">${r.lbl}<small>${r.sub}</small></div>
+        <div class="bar-track"><div class="bar ${r.cls}" style="width:${w}%"></div><div class="bar-val" style="left:${w}%">${eur(r.v)}</div></div></div>`;
+    }).join("");
+    $("consNote").textContent = `${num(S().consumption)} kWh/100 km, Verluste Schuko ${S().loss.schuko} %, 11 kW ${S().loss.eltern} %, AC ${S().loss.ac} %, DC ${S().loss.dc} %.`;
+
+    const km = S().calcKm;
+    $("kmExtra").textContent = signed(extra * km / 100);
+    // 10 → 80 % = 70 % des Akkus
+    const kwhBatt = S().battery * 0.7;
+    const extraCharge = kwhBatt * (effPrice(t, p) - effPrice(ref, homePriceFor(ref)));
+    $("kmFull").textContent = signed(extraCharge);
+  }
+
+  // ---------- Tagebuch: Eingabe ----------
+  let entryLoc = "schuko";
+  const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  $("entryDate").value = today();
+  seg("entryLoc", entryLoc, v => { entryLoc = v; renderEntryForm(); });
+  $("entryPriceMode").addEventListener("change", renderEntryForm);
+  ["entryKwh", "entryPrice"].forEach(id => $(id).addEventListener("input", renderEntryHint));
+
+  function renderEntryForm() {
+    const pub = LOC[entryLoc].pub;
+    $("entryPublic").hidden = !pub;
+    $("entryKwhLabel").textContent = pub ? "Geladen (kWh, laut Rechnung)" : "Geladen (kWh, laut Zähler)";
+    $("entryPriceLabel").textContent = $("entryPriceMode").value === "kwh" ? "€ pro kWh" : "Gesamtbetrag €";
+    $("entryPrice").placeholder = $("entryPriceMode").value === "kwh" ? "z. B. 0,59" : "z. B. 21,50";
+    renderEntryHint();
+  }
+  function entryCost() {
+    const kwh = parse($("entryKwh"));
+    if (!(kwh > 0)) return null;
+    if (!LOC[entryLoc].pub) return { kwh, cost: kwh * homePriceFor(entryLoc), price: homePriceFor(entryLoc) };
+    const p = parse($("entryPrice"));
+    if (!(p >= 0)) return null;
+    return $("entryPriceMode").value === "kwh" ? { kwh, cost: kwh * p, price: p } : { kwh, cost: p, price: p / kwh };
+  }
+  function renderEntryHint() {
+    const c = entryCost();
+    if (!LOC[entryLoc].pub) {
+      $("entryHint").textContent = `Kein Zähler? Trag die kWh aus der Xpeng-App ein und rechne etwa ${S().loss[entryLoc]} % Verlust drauf. ` +
+        (c ? `Kosten: ${eur(c.cost)} (${num(c.price, 2)} €/kWh).` : "");
+    } else if (c) {
+      const e = evalEntry({ loc: entryLoc, kwh: c.kwh, cost: c.cost }, S().calcRef);
+      $("entryHint").textContent = `${eur(c.cost)} · ${num(c.price, 2)} €/kWh · reicht für etwa ${Math.round(e.km)} km · Mehrkosten ${signed(e.extra)}`;
+    } else $("entryHint").textContent = "";
+  }
+  $("entrySave").addEventListener("click", () => {
+    const c = entryCost();
+    if (!c) { toast(LOC[entryLoc].pub ? "Bitte kWh und Preis eingeben" : "Bitte kWh eingeben"); return; }
+    state.entries.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      date: $("entryDate").value || today(),
+      loc: entryLoc, kwh: c.kwh, cost: c.cost,
+      note: LOC[entryLoc].pub ? $("entryNote").value.trim() : ""
+    });
+    save();
+    $("entryKwh").value = ""; $("entryPrice").value = ""; $("entryNote").value = "";
+    renderEntryHint(); renderLog();
+    toast("Ladung gespeichert");
+  });
+
+  // ---------- Tagebuch: Auswertung ----------
+  let statRange = "month";
+  let selMonth = null;
+  seg("statRange", statRange, v => { statRange = v; renderLog(); });
+
+  function inRange(d) {
+    const now = new Date(), y = String(now.getFullYear()), m = y + "-" + String(now.getMonth() + 1).padStart(2, "0");
+    if (statRange === "month") return d.startsWith(m);
+    if (statRange === "year") return d.startsWith(y);
+    return true;
+  }
+
+  function renderLog() {
+    const ref = S().calcRef;
+    const list = state.entries.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    const sel = list.filter(e => inRange(e.date));
+    let extra = 0, cost = 0, kwhAll = 0, kwhPub = 0, costPub = 0, kmAll = 0, kmPub = 0;
+    sel.forEach(e => {
+      const r = evalEntry(e, ref);
+      extra += r.extra; cost += r.cost; kwhAll += e.kwh; kmAll += r.km;
+      if (LOC[e.loc].pub) { kwhPub += e.kwh; costPub += r.cost; kmPub += r.km; }
+    });
+    $("sExtra").textContent = sel.length ? signed(extra) : "–";
+    $("sExtra100").textContent = kmPub > 0 ? signed(extra / kmPub * 100) : "–";
+    $("sShare").textContent = kwhAll > 0 ? Math.round(kwhPub / kwhAll * 100) + " %" : "–";
+    $("sAvg").textContent = kmAll > 0 ? eur(cost / kmAll * 100) : "–";
+    $("sTotal").textContent = sel.length ? eur(cost) : "–";
+    $("sPubPrice").textContent = kwhPub > 0 ? num(costPub / kwhPub, 2) + " €/kWh" : "–";
+
+    // Monate
+    const months = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({ key: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"),
+        lbl: d.toLocaleDateString("de-DE", { month: "short" }).replace(".", ""), extra: 0, n: 0 });
+    }
+    state.entries.forEach(e => {
+      const m = months.find(x => e.date.startsWith(x.key)); if (!m) return;
+      const r = evalEntry(e, ref); m.extra += r.extra; if (LOC[e.loc].pub) m.n++;
+    });
+    const max = Math.max(...months.map(m => m.extra), 0.01);
+    const chart = $("mchart");
+    chart.querySelectorAll(".mcol").forEach(n => n.remove());
+    months.forEach(m => {
+      const col = document.createElement("div");
+      col.className = "mcol" + (selMonth === m.key ? " sel" : "");
+      col.innerHTML = `<div class="mb" style="height:${Math.max(m.extra, 0) / max * 100}%"></div>`;
+      col.addEventListener("click", () => { selMonth = selMonth === m.key ? null : m.key; renderLog(); });
+      chart.appendChild(col);
+    });
+    $("mlabels").innerHTML = months.map(m => `<span>${m.lbl}</span>`).join("");
+    const sm = months.find(m => m.key === selMonth);
+    $("mtip").textContent = sm
+      ? `${new Date(sm.key + "-01").toLocaleDateString("de-DE", { month: "long", year: "numeric" })}: ${signed(sm.extra)} · ${sm.n} öffentliche Ladung${sm.n === 1 ? "" : "en"}`
+      : (months.some(m => m.extra > 0) ? "" : "Noch keine öffentlichen Ladungen");
+
+    // Liste
+    $("logList").innerHTML = list.length ? list.map(e => {
+      const r = evalEntry(e, ref);
+      const color = LOC[e.loc].pub ? "var(--public)" : "var(--home)";
+      const date = new Date(e.date + "T12:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" });
+      return `<li><span class="dot" style="background:${color}"></span>
+        <div><div class="t">${LOC[e.loc].name}${e.note ? " · " + escapeHtml(e.note) : ""}</div>
+        <div class="d">${date} · ${num(e.kwh)} kWh · ${num(e.cost / e.kwh, 2)} €/kWh · ~${Math.round(r.km)} km</div></div>
+        <div class="r"><div>${eur(r.cost)}</div>${LOC[e.loc].pub ? `<div class="d plus">${signed(r.extra)}</div>` : ""}
+        <button class="del" data-id="${e.id}">Löschen</button></div></li>`;
+    }).join("") : `<li class="empty" style="display:block">Noch keine Ladungen eingetragen.</li>`;
+  }
+  $("logList").addEventListener("click", ev => {
+    const b = ev.target.closest(".del"); if (!b) return;
+    if (!confirm("Diese Ladung löschen?")) return;
+    state.entries = state.entries.filter(e => e.id !== b.dataset.id); save(); renderLog();
+  });
+  const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // ---------- Einstellungen ----------
+  const bind = (id, get, set) => {
+    $(id).value = get();
+    $(id).addEventListener("input", () => { const v = parse($(id)); if (isFinite(v) && v >= 0) { set(v); save(); } });
+  };
+  bind("sHomePrice", () => S().homePrice, v => S().homePrice = v);
+  bind("sParentPrice", () => S().parentPrice, v => S().parentPrice = v);
+  bind("sCons", () => S().consumption, v => { if (v > 0) S().consumption = v; });
+  bind("sBatt", () => S().battery, v => { if (v > 0) S().battery = v; });
+  bind("lSchuko", () => S().loss.schuko, v => S().loss.schuko = v);
+  bind("lEltern", () => S().loss.eltern, v => S().loss.eltern = v);
+  bind("lAc", () => S().loss.ac, v => S().loss.ac = v);
+  bind("lDc", () => S().loss.dc, v => S().loss.dc = v);
+
+  $("btnExport").addEventListener("click", async () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const name = `ladekosten-${today()}.json`;
+    const file = new File([blob], name, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Ladekosten Sicherung" }); return; } catch (e) { if (e.name === "AbortError") return; }
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $("btnImport").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", async () => {
+    const f = $("importFile").files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!Array.isArray(data.entries)) throw new Error();
+      if (!confirm(`${data.entries.length} Ladungen importieren? Die aktuellen Daten werden ersetzt.`)) return;
+      localStorage.setItem(KEY, JSON.stringify(data)); state = load(); location.reload();
+    } catch { toast("Datei konnte nicht gelesen werden"); }
+    $("importFile").value = "";
+  });
+  $("btnReset").addEventListener("click", () => {
+    if (!state.entries.length) { toast("Keine Ladungen vorhanden"); return; }
+    if (!confirm(`Alle ${state.entries.length} Ladungen endgültig löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    state.entries = []; save(); renderLog(); toast("Alle Ladungen gelöscht");
+  });
+
+  // ---------- Allgemein ----------
+  let toastTimer;
+  function toast(msg) {
+    $("toast").textContent = msg; $("toast").classList.add("on");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), 1800);
+  }
+  function renderAll() { renderChips(); renderCalc(); renderEntryForm(); renderLog(); }
+  renderAll();
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
