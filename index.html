@@ -23,6 +23,7 @@
     --text-2: #666666;
     --home: #257de0;      /* Laden zu Hause / Eltern */
     --public: #f47230;    /* Öffentlich laden */
+    --fuel: #8a8f98;      /* Verbrenner (neutral) */
     --track: #eceef1;
     --accent: #257de0;
     --bad: #c8322f;
@@ -40,6 +41,7 @@
       --text-2: #9c9c9c;
       --home: #338ced;
       --public: #e76624;
+      --fuel: #767b84;
       --track: #24272d;
       --accent: #338ced;
       --bad: #eb6263;
@@ -86,6 +88,8 @@
   .bar { position: absolute; left: 0; top: 4px; height: 18px; border-radius: 0 4px 4px 0; min-width: 2px; transition: width .25s ease; }
   .bar.home { background: var(--home); }
   .bar.public { background: var(--public); }
+  .bar.fuel { background: var(--fuel); }
+  .good-v { color: var(--good); }
   .bar-val { position: absolute; top: 3px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 6px; }
   .legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-2); margin-top: 12px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
@@ -217,6 +221,30 @@
       <div class="kpi"><div class="v" id="tripPer100">–</div><div class="l">pro 100 km</div></div>
     </div>
     <p class="hint" id="tripCompare"></p>
+  </div>
+
+  <div class="card">
+    <h2>Vergleich mit Sprit</h2>
+    <div class="row">
+      <div>
+        <label for="fPetrolPrice" style="margin-top:0">Spritpreis (€/Liter)</label>
+        <input id="fPetrolPrice" type="number" inputmode="decimal" step="0.01" min="0">
+      </div>
+      <div>
+        <label for="fPetrolCons" style="margin-top:0">Verbrauch (l/100 km)</label>
+        <input id="fPetrolCons" type="number" inputmode="decimal" step="0.1" min="0">
+      </div>
+    </div>
+    <p class="hint">Wird gespeichert. Ein vergleichbarer Verbrenner-SUV braucht etwa 6–7 l auf 100 km.</p>
+
+    <div class="bars" id="fuelBars" style="margin-top:14px"></div>
+    <div class="legend"><span><i style="background:var(--home)"></i>E-Auto</span><span><i style="background:var(--fuel)"></i>Verbrenner</span></div>
+
+    <div class="kpis" style="margin-top:12px">
+      <div class="kpi"><div class="v" id="fSavePetrol">–</div><div class="l" id="fSavePetrolL">Ersparnis auf dieser Strecke</div></div>
+      <div class="kpi"><div class="v" id="fSave100">–</div><div class="l" id="fSave100L">Ersparnis pro 100 km</div></div>
+    </div>
+    <p class="hint" id="fuelNote"></p>
   </div>
 </section>
 
@@ -367,7 +395,8 @@
       homePrice: 0.35, parentPrice: 0.35,
       consumption: 17.5, battery: 68,
       loss: { schuko: 15, eltern: 10, ac: 10, dc: 5 },
-      calcType: "ac", calcPrice: 0.59, calcRef: "schuko", calcKm: 1000
+      calcType: "ac", calcPrice: 0.59, calcRef: "schuko", calcKm: 1000,
+      petrolPrice: 1.75, petrolCons: 7.0
     },
     entries: []
   };
@@ -506,7 +535,7 @@
     if (document.activeElement !== $("tripCons")) $("tripCons").value = tripCons();
     const km = trip.km, price = parse($("tripPrice")), cons = tripCons();
     const ids = ["tripCost", "tripKwhBuy", "tripKwhBatt", "tripSoc", "tripPer100"];
-    if (!(km > 0) || !(price >= 0)) { ids.forEach(id => $(id).textContent = "–"); $("tripCompare").textContent = ""; return; }
+    if (!(km > 0) || !(price >= 0)) { ids.forEach(id => $(id).textContent = "–"); $("tripCompare").textContent = ""; renderFuel(NaN, NaN); return; }
     const kwhBatt = km * cons / 100;
     const kwhBuy = kwhBatt * (1 + S().loss[trip.loc] / 100);
     const cost = kwhBuy * price;
@@ -524,6 +553,39 @@
     $("tripCompare").textContent = trip.loc === ref
       ? `Ladeverlust ${S().loss[trip.loc]} % ist eingerechnet.`
       : `${refTxt} geladen: ${eur(homeCost)} · Unterschied ${signed(diff)}. Ladeverlust ${S().loss[trip.loc]} % ist eingerechnet.`;
+    renderFuel(km, cost);
+  }
+
+  // ---------- Vergleich mit Sprit ----------
+  bind("fPetrolPrice", () => S().petrolPrice, v => { S().petrolPrice = v; renderTrip(); });
+  bind("fPetrolCons",  () => S().petrolCons,  v => { S().petrolCons = v; renderTrip(); });
+  function renderFuel(km, evCost) {
+    if (!(km > 0) || !isFinite(evCost)) {
+      $("fuelBars").innerHTML = ""; ["fSavePetrol", "fSave100"].forEach(id => $(id).textContent = "–"); $("fuelNote").textContent = ""; return;
+    }
+    const petrolL = km * S().petrolCons / 100;
+    const petrol = petrolL * S().petrolPrice;
+    const rows = [
+      { lbl: "E-Auto", sub: LOC[trip.loc].short + " · " + num(parse($("tripPrice")), 2) + " €", v: evCost, cls: "home" },
+      { lbl: "Sprit", sub: num(petrolL) + " l · " + num(S().petrolPrice, 2) + " €/l", v: petrol, cls: "fuel" }
+    ];
+    const max = Math.max(...rows.map(r => r.v)) || 1;
+    $("fuelBars").innerHTML = rows.map(r => {
+      const w = Math.max(r.v / max * 72, 1);
+      return `<div class="bar-row"><div class="bar-label">${r.lbl}<small>${r.sub}</small></div>
+        <div class="bar-track"><div class="bar ${r.cls}" style="width:${w}%"></div><div class="bar-val" style="left:${w}%">${eur(r.v)}</div></div></div>`;
+    }).join("");
+    const save = petrol - evCost;
+    const word = save >= 0 ? "Ersparnis" : "Mehrkosten";
+    const cls = "v " + (save >= 0 ? "good-v" : "plus");
+    $("fSavePetrol").textContent = eur(Math.abs(save));
+    $("fSavePetrol").className = cls;
+    $("fSavePetrolL").textContent = `${word} auf dieser Strecke`;
+    $("fSave100").textContent = eur(Math.abs(save) / km * 100);
+    $("fSave100").className = cls;
+    $("fSave100L").textContent = `${word} pro 100 km`;
+    const p100 = v => eur(v / km * 100);
+    $("fuelNote").textContent = `Pro 100 km: E-Auto ${p100(evCost)}, Sprit ${p100(petrol)}. Nur Energiekosten, ohne Steuer, Wartung und Versicherung.`;
   }
 
   // ---------- Tagebuch: Eingabe ----------
@@ -652,10 +714,10 @@
   const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   // ---------- Einstellungen ----------
-  const bind = (id, get, set) => {
+  function bind(id, get, set) {
     $(id).value = get();
     $(id).addEventListener("input", () => { const v = parse($(id)); if (isFinite(v) && v >= 0) { set(v); save(); } });
-  };
+  }
   bind("sHomePrice", () => S().homePrice, v => S().homePrice = v);
   bind("sParentPrice", () => S().parentPrice, v => S().parentPrice = v);
   bind("sCons", () => S().consumption, v => { if (v > 0) S().consumption = v; });
